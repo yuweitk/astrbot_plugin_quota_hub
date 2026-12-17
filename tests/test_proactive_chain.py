@@ -148,3 +148,80 @@ def test_proactive_provider_empty_when_none_available():
 def test_proactive_provider_accepts_legacy_string():
     p = _plugin_with_providers("solo", {"solo"})
     assert p._proactive_providers() == ("solo",)
+
+# --- 引用 AstrBot 回退链 ------------------------------------------------
+
+
+class _Ctx:
+    def __init__(self, conf):
+        self._conf = conf
+
+    def get_config(self):
+        return self._conf
+
+
+def _plugin_with_astrbot(conf, skip=1):
+    from main import QuotaHub
+
+    plugin = object.__new__(QuotaHub)
+    plugin.config = {
+        "proactive_provider_source": "astrbot_fallback",
+        "proactive_fallback_skip": skip,
+    }
+    plugin.context = _Ctx(conf)
+    return plugin
+
+
+def _conf(ids):
+    return {"agent": {"config": {"model": {"fallback_provider_ids": ids}}}}
+
+
+def test_reads_astrbot_fallback_chain():
+    p = _plugin_with_astrbot(_conf(["a", "b", "c"]))
+    assert p._astrbot_fallback_ids() == ("a", "b", "c")
+
+
+def test_reference_skips_when_configured():
+    p = _plugin_with_astrbot(_conf(["main", "b", "c"]), skip=1)
+    assert p._proactive_providers() == ("b", "c")
+
+
+def test_reference_skip_zero_keeps_all():
+    p = _plugin_with_astrbot(_conf(["a", "b"]), skip=0)
+    assert p._proactive_providers() == ("a", "b")
+
+
+def test_reference_with_single_entry_and_skip_yields_empty():
+    p = _plugin_with_astrbot(_conf(["only"]), skip=1)
+    assert p._proactive_providers() == ()
+
+
+def test_reference_missing_config_is_empty():
+    p = _plugin_with_astrbot({})
+    assert p._astrbot_fallback_ids() == ()
+    assert p._proactive_providers() == ()
+
+
+def test_reference_dedupes_and_drops_blanks():
+    p = _plugin_with_astrbot(_conf(["x", "b", "b", "", None]))
+    assert p._astrbot_fallback_ids() == ("x", "b")
+
+
+def test_manual_source_ignores_astrbot_chain():
+    from main import QuotaHub
+
+    plugin = object.__new__(QuotaHub)
+    plugin.config = {
+        "proactive_provider_source": "manual",
+        "proactive_provider_ids": ["mine"],
+    }
+    plugin.context = _Ctx(_conf(["other"]))
+    assert plugin._proactive_providers() == ("mine",)
+
+
+def test_invalid_source_falls_back_to_manual():
+    from main import QuotaHub
+
+    plugin = object.__new__(QuotaHub)
+    plugin.config = {"proactive_provider_source": "bogus"}
+    assert plugin._proactive_source() == "manual"

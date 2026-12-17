@@ -64,13 +64,23 @@
 全部不可用或留空则沿用当前默认模型。由于主动聊天默认不计数，用它可以让插话走
 便宜的模型，避免消耗主模型额度。
 
+**引用 AstrBot 回退链**：配置项 `proactive_provider_source`（`manual` /
+`astrbot_fallback`）与 `proactive_fallback_skip`（默认 0）。选「引用」时插件在运行时
+读取 AstrBot 全局配置 `agent.config.model.fallback_provider_ids`，按顺序取用。
+这样两处不必重复维护同一份模型列表。
+
+之所以用运行时读取而非配置界面直选：AstrBot 的配置控件 `select_providers` 只能
+点选具体模型，无法表达「引用另一个配置项的第 N 项到末尾」这种相对引用。
+
 **已知限制**：AstrBot 的模型回退链由全局配置 `fallback_provider_ids` 决定
 （`main_agent/builder.py` 中 `resolve_fallback_providers` 读取 `config`，
 不读 `event` extra），插件无法按单次请求覆盖。因此本项只决定「用哪个模型」，
 模型请求失败后的逐级重试仍由 AstrBot 自身机制接管。
 
 **代码位置**：
-- `main.py` → `QuotaHub._proactive_providers()`：按顺序去重
+- `main.py` → `QuotaHub._astrbot_fallback_ids()`：读取 AstrBot 全局回退链
+- `main.py` → `QuotaHub._proactive_source()`：解析来源选项
+- `main.py` → `QuotaHub._proactive_providers()`：按顺序去重 / 引用全局链
 - `main.py` → `QuotaHub._proactive_provider()`：取第一个可用模型
 - `main.py` → `QuotaHub._preselect_fallback()` 中对主动聊天的分支
 

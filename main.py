@@ -904,13 +904,53 @@ class QuotaHub(QuotaApiMixin, Star):
         """主动聊天且配置为不计入时跳过配额（既不拦截也不记账）。"""
         return not self._charge_proactive() and self._is_proactive(event)
 
+    def _astrbot_fallback_ids(self) -> tuple[str, ...]:
+        """读取 AstrBot 全局配置里的「回退对话模型」链。
+
+        路径为 ``agent.config.model.fallback_provider_ids``（AstrBot 内置 Agent
+        的模型设置）。读不到时返回空元组，调用方按未配置处理。
+        """
+        getter = getattr(self.context, "get_config", None)
+        if not callable(getter):
+            return ()
+        try:
+            conf = getter()
+            model = conf["agent"]["config"]["model"]
+            raw = model.get("fallback_provider_ids") or []
+        except (KeyError, TypeError, AttributeError):
+            return ()
+        except Exception:  # noqa: BLE001 - 配置结构随版本变化，读不到就当没配
+            return ()
+        if not isinstance(raw, list):
+            return ()
+        seen: set[str] = set()
+        chain: list[str] = []
+        for item in raw:
+            pid = str(item or "").strip()
+            if pid and pid not in seen:
+                seen.add(pid)
+                chain.append(pid)
+        return tuple(chain)
+
+    def _proactive_source(self) -> str:
+        """主动聊天模型来源：``manual``（本插件手选）或 ``astrbot_fallback``。"""
+        value = str(self.config.get("proactive_provider_source", "manual") or "").strip()
+        return value if value in ("manual", "astrbot_fallback") else "manual"
+
     def _proactive_providers(self) -> tuple[str, ...]:
         """主动聊天候选模型（按配置顺序）。
 
         取第一个当前可用（已加载且支持对话）的供应商。之所以不在此处实现多级
         重试：AstrBot 的回退链由全局配置 ``fallback_provider_ids`` 决定，插件无法
         按单次请求覆盖；模型请求失败后的逐级重试由 AstrBot 自身机制接管。
+
+        来源为 ``astrbot_fallback`` 时，直接引用 AstrBot 全局回退链的第 2 个到
+        最后一个（跳过第一个），这样无需在两处重复维护同一份模型列表。
         """
+        if self._proactive_source() == "astrbot_fallback":
+            chain = self._astrbot_fallback_ids()
+            skip = max(0, self._config_int("proactive_fallback_skip", 1))
+            return chain[skip:]
         raw = self.config.get("proactive_provider_ids") or []
         if isinstance(raw, str):
             raw = [raw]

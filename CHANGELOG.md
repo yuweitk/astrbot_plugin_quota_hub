@@ -20,6 +20,11 @@
   留空则用当前默认模型。由于主动聊天默认不计数，用它可避免插话消耗主模型额度。
   注：模型请求失败后的逐级重试由 AstrBot 全局的 `fallback_provider_ids` 接管，
   插件无法按单次请求覆盖该链。
+- **主动聊天可直接引用 AstrBot 回退链**：新增 `proactive_provider_source`
+  （`manual` / `astrbot_fallback`）与 `proactive_fallback_skip`（默认 0）。选「引用」
+  时直接复用 AstrBot 配置 → Agent 设置 → 回退对话模型 的列表，按顺序取用，无需在
+  两处重复维护同一份模型。配置界面本身不支持「引用另一个配置项的子集」，故由插件
+  在运行时读取全局配置实现。
 - **多级回退模型链**：新增配置项 `fallback_providers`，与 AstrBot 配置里的「回退
   对话模型」一致，用多选下拉点选并排序。超出常规上限后逐级降级，每级各消耗一份
   `fallback_call_limit`，全部用完才拦截。单个 `fallback_provider_id` 非空时仍以

@@ -11,6 +11,26 @@
     "default": false,
     "hint": "主动聊天指机器人在群里未被 @、按概率自行插话的回复。关闭时这类回复不计数也不拦截（推荐，避免机器人自己把群额度用光）；开启后与被动回复同等计数。"
   },
+  "proactive_provider_source": {
+    "description": "主动聊天模型来源",
+    "type": "string",
+    "default": "manual",
+    "options": [
+      "manual",
+      "astrbot_fallback"
+    ],
+    "option_labels": [
+      "手动选择（下方列表）",
+      "引用 AstrBot 回退对话模型（第 2 个起）"
+    ],
+    "hint": "选「引用」时，直接复用 AstrBot 配置 → Agent 设置 → 回退对话模型 的列表，从第 2 个开始按顺序取用。这样两处不必重复维护同一份模型。"
+  },
+  "proactive_fallback_skip": {
+    "description": "引用时跳过前几个",
+    "type": "int",
+    "default": 1,
+    "hint": "默认 1 = 跳过回退链第一个，取「第 2 个到最后一个」，符合常见用法。填 0 则从第一个开始。实际取用时还会跳过未加载或不可用的模型。"
+  },
   "proactive_provider_ids": {
     "description": "主动聊天专用模型（可多选，按顺序取用）",
     "type": "list",
@@ -19,7 +39,7 @@
       "type": "string"
     },
     "_special": "select_providers",
-    "hint": "与 AstrBot 配置里的「回退对话模型」一致：点选多个模型并可拖动排序。主动插话时使用第 1 个可用的模型；该模型请求失败时，由 AstrBot 自身的模型回退机制接管。留空则用当前默认模型。"
+    "hint": "仅在「手动选择」来源下生效：点选多个模型并可拖动排序，主动插话时取第 1 个可用的。"
   },
   "enforcement_mode": {
     "description": "生效范围模式",
